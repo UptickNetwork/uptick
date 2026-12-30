@@ -109,7 +109,8 @@ message Params {
   // Applied at PublishCandidate into Candidate.challenge_deadline; later
   // param changes do not rewrite in-flight deadlines.
   uint64 challenge_window_seconds = 19;
-  // Max single FreezeEntitlement duration (seconds). 0 = module default (72h).
+  // Max single FreezeEntitlement duration (seconds). 0 = module default.
+  // The live cap is EffectiveMaxFreezeSeconds; governance may retune this field.
   uint64 max_freeze_seconds = 20;
   // Cap on WireProof.expires_at relative to block time. 0 = module default (7d).
   // Lower bound 60s so testnets can exercise the expiry path; shortening is
@@ -128,6 +129,7 @@ message Params {
 // Application is the request/response type for the module API.
 message Application {
   bytes app_id = 1;
+  // UGE reporter / claim beneficiary. Rotatable via MsgSetApplicationOwner.
   string owner = 2;
   string attestation_submitter = 3;
   repeated string gas_payers = 4;

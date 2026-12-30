@@ -10,7 +10,68 @@ With every new software release, we strongly recommend validators to perform a s
 
 You can upgrade your node by 1) upgrading your software version and 2) upgrading your node to that version. In this guide, you can find out how to automatically upgrade your node with Cosmovisor or perform the update manually.
 
+## Current public-chain state
+
+As of 2026-12-29 both public chains run the `v0.5.1-t2` binary. The last completed governance plan on both chains is `v0.5.1`. There is no pending `current_plan`.
+
+| | binary | last completed plan | appmining module version | notes |
+|---|---|---|---|---|
+| mainnet `uptick_117-1` | `v0.5.1-t2` | `v0.5.1` at height 20,728,600 | 2 | legacy attestation / challenge / settlement / gas-credit paused; challenge window 86400s |
+| testnet `origin_1170-3` | `v0.5.1-t2` | `v0.5.1` at height 15,792,500, then a halt-and-swap onto t2 | **1** | challenge and settlement still unpaused; challenge window 600s; freeze / wire / nonce stored as 0 (Effective defaults apply) |
+
+The next coordinated plan is `v0.5.2`. Do not roll the binary node-by-node, and do not schedule another halt-and-swap in place of that plan.
+
+## Upgrading to v0.5.2
+
+This is a **state-machine-breaking, coordinated** upgrade. The handler lives in `app/upgrades/v052`. The binary continues to register `v0.3.3`, `v0.4.1`, `v0.5.0` and `v0.5.1`, because those are the last completed plans a joining node may still report.
+
+### What the plan does
+
+- Runs module migrations. On origin this executes `x/appmining` `Migrate1to2` (ConsensusVersion 1 → 2): it re-pauses the four legacy flows and backfills challenge indexes. On mainnet the module is already at 2, so the migration is a no-op.
+- Leaves live appmining params in place. Origin keeps the 600s challenge window; mainnet keeps 86400s. Stored zeros for freeze / wire / nonce stay zeros unless a later `MsgUpdateParams` writes the Effective values.
+- Rewrites the three IBC / ICA / transfer keeper authorities from module addresses to the gov module address. Authority is a keeper field, not store state.
+- Clears the ICA host allow-list to empty while leaving `host_enabled=true`.
+- Repairs expedited governance params. Both chains currently store `expedited_min_deposit` as `50000000stake`; the handler rewrites it to 5× `min_deposit` in the chain denom (`auptick` / `auoc`). Origin's `expedited_voting_period` is currently equal to its 86400s `voting_period`; the handler sets it to 43200s. Mainnet's 86400s expedited period is already shorter than 172800s and stays unchanged. Already-valid custom expedited params are left in place.
+
+### Pause decision on origin
+
+`Migrate1to2` sets `challenge_paused` and `settlement_paused` back to true. Origin currently has both bits false. Confirm in writing, before the plan is scheduled, whether that re-pause is accepted. After the upgrade, reopening either flow is a `MsgUpdateParams` from the appmining authority; `MsgPause` can only set bits, it cannot clear them.
+
+### Joining origin
+
+A new origin node **must** start from a snapshot taken after the chain was already running `v0.5.1-t2`. Do **not** replay from genesis through the `v0.5.1` height with the current binary: that plan ran on the old `v0.5.1` binary, when Params fields 19–23 did not exist and were stored as 0, while this tree's `DefaultParams` writes non-zero defaults for fields 19–22. Genesis replay across that height forks.
+
+### Binaries that must not run
+
+- The deprecated `v0.5.1` binary.
+- The intermediate `4acf28b` tree. Its empty challenge indexes disable the approve guard, and it forks from t2 on the first block.
+
+### Operator checks after the height
+
+- `/cosmos/upgrade/v1beta1/module_versions` shows `appmining=2` on both chains.
+- `/uptick/appmining/v1/params` still shows each chain's live challenge window.
+- ICA host `/ibc/apps/interchain_accounts/host/v1/params` has an empty `allow_messages` list.
+- `/cosmos/gov/v1/params/deposit` shows `expedited_min_deposit` in the chain denom (`auptick` on mainnet, `auoc` on origin) at 5× the regular `min_deposit`, and origin `expedited_voting_period` is `43200s`.
+- A gov `MsgUpdateParams` for IBC / ICA host / transfer is accepted, proving the authority change.
+
+Linux `CGO_ENABLED=0 go test -c ./tests/e2e` may still fail to compile against wasmd keeper helpers. Release verification uses `tools/chainprobe` against a live node until that cross-compile is restored.
+
+The on-chain upgrade name must be `v0.5.2` **verbatim**. Swap the binary at the height, never before. If wasmd is bumped in the same release, replace `libwasmvm.so` together with the binary, never earlier.
+
+## Upgrading to v0.5.1 and v0.5.1-t2
+
+*Historical for operators already on t2. Both public chains last completed the `v0.5.1` plan. The two chains reached the t2 binary by different paths.*
+
+- **Mainnet** executed plan `v0.5.1` with a binary that already carried appmining ConsensusVersion 2, so `module_versions.appmining` landed at 2.
+- **Origin** executed plan `v0.5.1` with the old `v0.5.1` binary, then halted and swapped onto `v0.5.1-t2`. That swap did not run `Migrate1to2`, so origin's VersionMap stayed at 1. t2's EndBlocker rebuilds challenge indexes, which is why a bare swap could keep serving, but the next formal plan must still run the migration.
+
+`v0.5.1-t2` is state-machine breaking relative to `v0.5.1`: the first block after the swap writes challenge-index and timeout-settlement state. Install it as a coordinated halt, never as a rolling replacement. GitHub Release `v0.5.1` is deprecated; use `v0.5.1-t2` only as the pre-`v0.5.2` running binary.
+
+The `v0.5.1` binary must keep a handler for every last-completed plan it serves: `v0.5.0` on mainnet and `v0.4.1` on origin. The sections below document those earlier hops.
+
 ## Upgrading to v0.5.0
+
+*Historical. Both public chains have since completed `v0.5.1`. The table in this section is the `v0.5.0` release plan, not the current chain versions.*
 
 ::: danger
 **This release is scoped to mainnet.** The `v0.4.0` and `v0.4.1` plan names are deliberately *not*
@@ -23,7 +84,7 @@ anyone joining the testnet. A later release registers `v0.4.1` back.
 
 ### Which chain moves in which release
 
-| | current | this release | next release |
+| | starting version at the v0.5.0 release | this release | next release |
 |---|---|---|---|
 | mainnet `uptick_117-1` | `v0.3.3` | → `v0.5.0` (one plan, one hop) | → `v0.5.1` |
 | testnet `origin_1170-3` | `v0.4.1` | **stays on `v0.4.1`** | → `v0.5.1` |

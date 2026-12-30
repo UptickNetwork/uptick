@@ -78,7 +78,7 @@ var (
 	ErrOpenOrUpheldChallenge        = sdkerrors.Register(ModuleName, 71, "open or upheld challenge blocks approval")
 	ErrBeneficiaryMustBeOwner       = sdkerrors.Register(ModuleName, 72, "beneficiary must be application owner")
 	ErrFreezeOnce                   = sdkerrors.Register(ModuleName, 73, "entitlement already frozen once")
-	ErrFreezeDuration               = sdkerrors.Register(ModuleName, 74, "freeze_until exceeds 72h or not in future")
+	ErrFreezeDuration               = sdkerrors.Register(ModuleName, 74, "freeze_until exceeds max_freeze_seconds or not in future")
 	ErrNotFrozen                    = sdkerrors.Register(ModuleName, 75, "entitlement not effectively frozen")
 	ErrDualAuthRequired             = sdkerrors.Register(ModuleName, 76, "independent risk and audit proofs required")
 	ErrRuleVersionNotAllowed        = sdkerrors.Register(ModuleName, 77, "candidate rule_version is not allowed")

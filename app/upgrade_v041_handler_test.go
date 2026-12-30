@@ -38,7 +38,7 @@ import (
 // very global the app configures from the same list, so a typo shared by both
 // would pass. This is the list the v0.4.1 spec promises to activate.
 var expectedActivePrecompiles = []string{
-	evmtypes.P256PrecompileAddress,
+	"0x0000000000000000000000000000000000000100",
 	evmtypes.Bech32PrecompileAddress,
 	evmtypes.StakingPrecompileAddress,
 	evmtypes.DistributionPrecompileAddress,

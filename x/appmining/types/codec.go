@@ -20,6 +20,7 @@ func RegisterInterfaces(registry codectypes.InterfaceRegistry) {
 		&MsgGrantGasPayer{},
 		&MsgRevokeGasPayer{},
 		&MsgSetAttestationSubmitter{},
+		&MsgSetApplicationOwner{},
 		&MsgConsumeGasCredit{},
 		&MsgSetEpochBudget{},
 		&MsgUpdateParams{},
@@ -56,6 +57,7 @@ func RegisterLegacyAminoCodec(cdc *codec.LegacyAmino) {
 	cdc.RegisterConcrete(&MsgGrantGasPayer{}, "appmining/GrantGasPayer", nil)
 	cdc.RegisterConcrete(&MsgRevokeGasPayer{}, "appmining/RevokeGasPayer", nil)
 	cdc.RegisterConcrete(&MsgSetAttestationSubmitter{}, "appmining/SetAttestationSubmitter", nil)
+	cdc.RegisterConcrete(&MsgSetApplicationOwner{}, "appmining/SetApplicationOwner", nil)
 	cdc.RegisterConcrete(&MsgConsumeGasCredit{}, "appmining/ConsumeGasCredit", nil)
 	cdc.RegisterConcrete(&MsgSetEpochBudget{}, "appmining/SetEpochBudget", nil)
 	cdc.RegisterConcrete(&MsgUpdateParams{}, "appmining/UpdateParams", nil)

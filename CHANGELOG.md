@@ -39,6 +39,36 @@ Ref: https://keepachangelog.com/en/1.0.0/
 
 ### Features
 
+* (upgrade) New `v0.5.2` plan. Both public chains last completed `v0.5.1`. The handler runs module migrations so origin `x/appmining` advances from ConsensusVersion 1 to 2, leaves live challenge windows untouched, clears the ICA host allow-list, and repairs expedited governance params. See `app/upgrades/v052`.
+
+* (ibc) `IBCKeeper`, `ICAHostKeeper` and `IBCTransferKeeper` authorities now use the gov module address, so `MsgUpdateParams` and related governance messages can be submitted.
+
+* (appmining) `MsgSetApplicationOwner` rotates `Application.owner` (UGE reporter / claim beneficiary). The current owner can rotate voluntarily; module authority can recover a lost reporter key.
+
+### Bug Fixes
+
+* (gov) `v0.5.2` rewrites `expedited_min_deposit` from the leftover SDK default `50000000stake` onto each chain's `min_deposit` denom at 5× the regular amount, and shortens origin's `expedited_voting_period` so it is strictly less than `voting_period`. Expedited proposals can then enter voting.
+
+* (appmining) Freeze duration errors and comments now follow `max_freeze_seconds` / `EffectiveMaxFreezeSeconds` instead of a hard-coded 72h.
+
+* (appmining) CLI `pause` accepts the `entitlement` bit.
+
+* (appmining) `MsgSubmitAttestation` inherits an empty `attestation.submitter` from the message signer.
+
+* (deps) Bump `github.com/go-jose/go-jose/v4` from v4.1.5 to v4.1.9, covering Dependabot alerts for JSON/CBC-HMAC panics (`GHSA-vvm8`, `GHSA-4w3g`) and RSA JWK parse DoS (`GHSA-mgcc`).
+
+### Improvements
+
+* (docs) `docs/guides/upgrades/upgrade_node.md` records the current public-chain state, the two paths that reached `v0.5.1-t2`, origin snapshot-join rules, and the `v0.5.2` plan.
+
+* (ci) `ci.yml` now also runs on pushes to `main`. The lint job stays out until the existing `golangci-lint` findings are cleared.
+
+## v0.5.1-t2 / v0.5.1 / v0.5.0
+
+The entries below shipped across `v0.5.0`, `v0.5.1` and `v0.5.1-t2`. They previously sat in Unreleased after those versions were tagged.
+
+### Features
+
 * (appmining) DEC-10 / REQ-D: publisher `RoleKeyType` secp256k1 EVM-address keys with
   EIP-191 personal_sign WireProof verify (errors 82–85); Ed25519 default unchanged.
 

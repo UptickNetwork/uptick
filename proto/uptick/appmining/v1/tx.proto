@@ -37,6 +37,9 @@ service Msg {
   rpc RevokeGasPayer(MsgRevokeGasPayer) returns (MsgRevokeGasPayerResponse);
   // SetAttestationSubmitter handles the corresponding module request.
   rpc SetAttestationSubmitter(MsgSetAttestationSubmitter) returns (MsgSetAttestationSubmitterResponse);
+  // SetApplicationOwner rotates the application owner (UGE reporter / claim beneficiary).
+  // Signer must be the current owner, or the module authority when the reporter key is lost.
+  rpc SetApplicationOwner(MsgSetApplicationOwner) returns (MsgSetApplicationOwnerResponse);
   // ConsumeGasCredit handles the corresponding module request.
   rpc ConsumeGasCredit(MsgConsumeGasCredit) returns (MsgConsumeGasCreditResponse) {
     option (google.api.http).post = "/uptick/appmining/v1/tx/consume_gas_credit";
@@ -219,6 +222,18 @@ message MsgSetAttestationSubmitter {
 
 // MsgSetAttestationSubmitterResponse is the request/response type for the module API.
 message MsgSetAttestationSubmitterResponse {}
+
+// MsgSetApplicationOwner rotates Application.owner (the UGE reporter / claim beneficiary).
+// Signer is the current owner for voluntary rotation, or params.authority for lost-key recovery.
+message MsgSetApplicationOwner {
+  option (cosmos.msg.v1.signer) = "signer";
+  string signer = 1;
+  bytes app_id = 2;
+  string new_owner = 3;
+}
+
+// MsgSetApplicationOwnerResponse is the request/response type for the module API.
+message MsgSetApplicationOwnerResponse {}
 
 // MsgConsumeGasCredit is the request/response type for the module API.
 message MsgConsumeGasCredit {
@@ -486,7 +501,8 @@ message MsgClaimEntitlementResponse {
   string denom = 2;
 }
 
-// MsgFreezeEntitlement temporarily blocks claim (max 72h, once per entitlement).
+// MsgFreezeEntitlement temporarily blocks claim (max duration is
+// EffectiveMaxFreezeSeconds, once per entitlement).
 message MsgFreezeEntitlement {
   option (cosmos.msg.v1.signer) = "submitter";
   string submitter = 1;

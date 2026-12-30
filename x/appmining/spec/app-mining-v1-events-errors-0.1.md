@@ -90,7 +90,7 @@ entitlement_challenge_opened.entitlement_id='<64-lowercase-hex>'
 | 71 | `ErrOpenOrUpheldChallenge` | open or upheld challenge blocks approval | |
 | 72 | `ErrBeneficiaryMustBeOwner` | beneficiary must be application owner | 跨 app Claim |
 | 73 | `ErrFreezeOnce` | entitlement already frozen once | |
-| 74 | `ErrFreezeDuration` | freeze_until exceeds 72h or not in future | |
+| 74 | `ErrFreezeDuration` | freeze_until exceeds max_freeze_seconds or not in future | 上限以 `EffectiveMaxFreezeSeconds` 为准 |
 | 75 | `ErrNotFrozen` | entitlement not effectively frozen | Revoke 要求有效冻结 |
 | 76 | `ErrDualAuthRequired` | independent risk and audit proofs required | 同 key / 缺一方 |
 | 77 | `ErrRuleVersionNotAllowed` | candidate rule_version is not allowed | F-1：`rule_version` 不在治理白名单（空白名单=全拒） |

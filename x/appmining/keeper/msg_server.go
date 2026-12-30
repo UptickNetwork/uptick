@@ -452,6 +452,31 @@ func (k msgServer) SetAttestationSubmitter(goCtx context.Context, msg *types.Msg
 	return &types.MsgSetAttestationSubmitterResponse{}, nil
 }
 
+func (k msgServer) SetApplicationOwner(goCtx context.Context, msg *types.MsgSetApplicationOwner) (*types.MsgSetApplicationOwnerResponse, error) {
+	ctx := sdk.UnwrapSDKContext(goCtx)
+	app, found := k.GetApplication(ctx, msg.AppId)
+	if !found {
+		return nil, types.ErrApplicationNotFound
+	}
+	if app.Status == types.ApplicationStatusRevoked {
+		return nil, types.ErrApplicationRevoked
+	}
+	params := k.GetParams(ctx)
+	if msg.Signer != app.Owner && msg.Signer != params.Authority {
+		return nil, types.ErrUnauthorized
+	}
+	old := app.Owner
+	app.Owner = msg.NewOwner
+	k.SetApplication(ctx, app)
+	ctx.EventManager().EmitEvent(eventWithAppID(
+		types.EventTypeApplicationOwnerRotated, msg.AppId,
+		sdk.NewAttribute(types.AttributeKeySigner, msg.Signer),
+		sdk.NewAttribute(types.AttributeKeyPrevOwner, old),
+		sdk.NewAttribute(types.AttributeKeyOwner, msg.NewOwner),
+	))
+	return &types.MsgSetApplicationOwnerResponse{}, nil
+}
+
 func (k msgServer) RevokeGasPayer(goCtx context.Context, msg *types.MsgRevokeGasPayer) (*types.MsgRevokeGasPayerResponse, error) {
 	ctx := sdk.UnwrapSDKContext(goCtx)
 	app, found := k.GetApplication(ctx, msg.AppId)

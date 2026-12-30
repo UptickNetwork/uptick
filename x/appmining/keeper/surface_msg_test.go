@@ -335,6 +335,12 @@ func TestSurface_LegacyNotFound(t *testing.T) {
 			})
 			return err
 		}, types.ErrApplicationNotFound},
+		{"SetApplicationOwner", func() error {
+			_, err := e.server.SetApplicationOwner(e.ctx, &types.MsgSetApplicationOwner{
+				Signer: e.owner.String(), AppId: unknown, NewOwner: e.payer.String(),
+			})
+			return err
+		}, types.ErrApplicationNotFound},
 		{"RevokeGasPayer", func() error {
 			_, err := e.server.RevokeGasPayer(e.ctx, &types.MsgRevokeGasPayer{
 				Owner: e.owner.String(), AppId: unknown, GasPayer: e.payer.String(),
@@ -367,6 +373,11 @@ func TestSurface_OwnerGates(t *testing.T) {
 
 	_, err = e.server.SetAttestationSubmitter(e.ctx, &types.MsgSetAttestationSubmitter{
 		Owner: other, AppId: appID, AttestationSubmitter: e.payer.String(),
+	})
+	require.ErrorIs(t, err, types.ErrUnauthorized)
+
+	_, err = e.server.SetApplicationOwner(e.ctx, &types.MsgSetApplicationOwner{
+		Signer: other, AppId: appID, NewOwner: e.payer.String(),
 	})
 	require.ErrorIs(t, err, types.ErrUnauthorized)
 

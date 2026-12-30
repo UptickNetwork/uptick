@@ -53,6 +53,8 @@
     - [QueryChallengeResponse](#uptick.appmining.v1.QueryChallengeResponse)
     - [QueryEntitlementChallengeRequest](#uptick.appmining.v1.QueryEntitlementChallengeRequest)
     - [QueryEntitlementChallengeResponse](#uptick.appmining.v1.QueryEntitlementChallengeResponse)
+    - [QueryEntitlementChallengesRequest](#uptick.appmining.v1.QueryEntitlementChallengesRequest)
+    - [QueryEntitlementChallengesResponse](#uptick.appmining.v1.QueryEntitlementChallengesResponse)
     - [QueryEntitlementRequest](#uptick.appmining.v1.QueryEntitlementRequest)
     - [QueryEntitlementResponse](#uptick.appmining.v1.QueryEntitlementResponse)
     - [QueryEntitlementsByAppRequest](#uptick.appmining.v1.QueryEntitlementsByAppRequest)
@@ -87,6 +89,8 @@
     - [MsgClaimEntitlementResponse](#uptick.appmining.v1.MsgClaimEntitlementResponse)
     - [MsgConsumeGasCredit](#uptick.appmining.v1.MsgConsumeGasCredit)
     - [MsgConsumeGasCreditResponse](#uptick.appmining.v1.MsgConsumeGasCreditResponse)
+    - [MsgExpireEntitlementChallenge](#uptick.appmining.v1.MsgExpireEntitlementChallenge)
+    - [MsgExpireEntitlementChallengeResponse](#uptick.appmining.v1.MsgExpireEntitlementChallengeResponse)
     - [MsgFinalizeAttestation](#uptick.appmining.v1.MsgFinalizeAttestation)
     - [MsgFinalizeAttestationResponse](#uptick.appmining.v1.MsgFinalizeAttestationResponse)
     - [MsgFreezeEntitlement](#uptick.appmining.v1.MsgFreezeEntitlement)
@@ -119,6 +123,8 @@
     - [MsgRevokeEntitlementResponse](#uptick.appmining.v1.MsgRevokeEntitlementResponse)
     - [MsgRevokeGasPayer](#uptick.appmining.v1.MsgRevokeGasPayer)
     - [MsgRevokeGasPayerResponse](#uptick.appmining.v1.MsgRevokeGasPayerResponse)
+    - [MsgSetApplicationOwner](#uptick.appmining.v1.MsgSetApplicationOwner)
+    - [MsgSetApplicationOwnerResponse](#uptick.appmining.v1.MsgSetApplicationOwnerResponse)
     - [MsgSetApplicationStatus](#uptick.appmining.v1.MsgSetApplicationStatus)
     - [MsgSetApplicationStatusResponse](#uptick.appmining.v1.MsgSetApplicationStatusResponse)
     - [MsgSetAssessmentSignerStatus](#uptick.appmining.v1.MsgSetAssessmentSignerStatus)
@@ -327,7 +333,7 @@ Application is the request/response type for the module API.
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | `app_id` | [bytes](#bytes) |  |  |
-| `owner` | [string](#string) |  |  |
+| `owner` | [string](#string) |  | UGE reporter / claim beneficiary. Rotatable via MsgSetApplicationOwner. |
 | `attestation_submitter` | [string](#string) |  |  |
 | `gas_payers` | [string](#string) | repeated |  |
 | `status` | [ApplicationStatus](#uptick.appmining.v1.ApplicationStatus) |  |  |
@@ -542,6 +548,7 @@ EntitlementChallenge is the V1 challenge record (distinct from attestation Chall
 | `resolved_at` | [int64](#int64) |  |  |
 | `deposit_amount` | [string](#string) |  | V1 T1c deposit (empty when challenge_open_access != deposit) |
 | `deposit_denom` | [string](#string) |  |  |
+| `resolution_deadline` | [int64](#int64) |  | resolution_deadline is sealed at open time (opened_at + sealed challenge window + challenge_resolution_grace_seconds) so a later governance change to grace cannot move an in-flight challenge. 0 on records written before the field existed; readers fall back to the dynamic computation in that case. |
 
 
 
@@ -632,6 +639,11 @@ Params is the request/response type for the module API.
 | `challenge_deposit_amount` | [string](#string) |  | Deposit required when challenge_open_access=deposit (smallest units decimal). |
 | `challenge_deposit_denom` | [string](#string) |  |  |
 | `entitlement_allowed_assessment_versions` | [string](#string) | repeated | V1 T1b: allowlist of AssessmentCredential.credential_version values. Empty list denies every credential (default-deny until governance sets). |
+| `challenge_window_seconds` | [uint64](#uint64) |  | V1 entitlement challenge window (seconds). 0 = module default (7d). Applied at PublishCandidate into Candidate.challenge_deadline; later param changes do not rewrite in-flight deadlines. |
+| `max_freeze_seconds` | [uint64](#uint64) |  | Max single FreezeEntitlement duration (seconds). 0 = module default. The live cap is EffectiveMaxFreezeSeconds; governance may retune this field. |
+| `max_wire_proof_validity_seconds` | [uint64](#uint64) |  | Cap on WireProof.expires_at relative to block time. 0 = module default (7d). Lower bound 60s so testnets can exercise the expiry path; shortening is CLI-gated (--allow-shorten-wire-proof-validity) and emits an event. |
+| `nonce_retention_seconds` | [uint64](#uint64) |  | Auth-nonce retention after expiry before prune. 0 = module default (8d). Must be >= max_wire_proof_validity_seconds (Validate enforces). |
+| `challenge_resolution_grace_seconds` | [uint64](#uint64) |  | Extra time (seconds) a reviewer gets after the challenge resolution window before an OPEN challenge may be expired by anyone. 0 = module default (24h). The window itself is sealed per candidate (challenge_deadline - published_at) so later param changes never shorten an in-flight challenge's deadline. |
 
 
 
@@ -815,6 +827,7 @@ EntitlementChallengeStatus enumerates allowed values for the module.
 | ENTITLEMENT_CHALLENGE_STATUS_OPEN | 1 | ENTITLEMENT_CHALLENGE_STATUS_OPEN is a valid enum value. |
 | ENTITLEMENT_CHALLENGE_STATUS_UPHELD | 2 | ENTITLEMENT_CHALLENGE_STATUS_UPHELD is a valid enum value. |
 | ENTITLEMENT_CHALLENGE_STATUS_DISMISSED | 3 | ENTITLEMENT_CHALLENGE_STATUS_DISMISSED is a valid enum value. |
+| ENTITLEMENT_CHALLENGE_STATUS_EXPIRED | 4 | ENTITLEMENT_CHALLENGE_STATUS_EXPIRED marks a challenge whose resolution window elapsed without a reviewer decision. The deposit is refunded to the challenger (neutral outcome: nobody is punished) and the candidate stays PUBLISHED, requiring a digest-bound ApproveEntitlement to proceed. |
 
 
 
@@ -1161,6 +1174,39 @@ QueryEntitlementChallengeResponse is the request/response type for the module AP
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | `challenge` | [EntitlementChallenge](#uptick.appmining.v1.EntitlementChallenge) |  |  |
+
+
+
+
+
+
+<a name="uptick.appmining.v1.QueryEntitlementChallengesRequest"></a>
+
+### QueryEntitlementChallengesRequest
+QueryEntitlementChallengesRequest is the request/response type for the module API.
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| `candidate_id` | [string](#string) |  | candidate_id filters by Candidate.entitlement_id (64 hex, optional). |
+| `status` | [string](#string) |  | status filters by EntitlementChallengeStatus name or numeric value (optional; e.g. "OPEN" or "4" for EXPIRED). |
+| `pagination` | [cosmos.base.query.v1beta1.PageRequest](#cosmos.base.query.v1beta1.PageRequest) |  |  |
+
+
+
+
+
+
+<a name="uptick.appmining.v1.QueryEntitlementChallengesResponse"></a>
+
+### QueryEntitlementChallengesResponse
+QueryEntitlementChallengesResponse is the request/response type for the module API.
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| `challenges` | [EntitlementChallenge](#uptick.appmining.v1.EntitlementChallenge) | repeated |  |
+| `pagination` | [cosmos.base.query.v1beta1.PageResponse](#cosmos.base.query.v1beta1.PageResponse) |  |  |
 
 
 
@@ -1534,6 +1580,7 @@ Query defines the gRPC query/tx service for x/appmining.
 | `Roles` | [QueryRolesRequest](#uptick.appmining.v1.QueryRolesRequest) | [QueryRolesResponse](#uptick.appmining.v1.QueryRolesResponse) | Roles handles the corresponding module request. | GET|/uptick/appmining/v1/roles|
 | `Candidate` | [QueryCandidateRequest](#uptick.appmining.v1.QueryCandidateRequest) | [QueryCandidateResponse](#uptick.appmining.v1.QueryCandidateResponse) | Candidate handles the corresponding module request. | GET|/uptick/appmining/v1/candidates/{entitlement_id}|
 | `EntitlementChallenge` | [QueryEntitlementChallengeRequest](#uptick.appmining.v1.QueryEntitlementChallengeRequest) | [QueryEntitlementChallengeResponse](#uptick.appmining.v1.QueryEntitlementChallengeResponse) | EntitlementChallenge handles the corresponding module request. | GET|/uptick/appmining/v1/entitlement_challenges/{challenge_id}|
+| `EntitlementChallenges` | [QueryEntitlementChallengesRequest](#uptick.appmining.v1.QueryEntitlementChallengesRequest) | [QueryEntitlementChallengesResponse](#uptick.appmining.v1.QueryEntitlementChallengesResponse) | EntitlementChallenges lists V1 entitlement challenges, optionally filtered by candidate and/or status. Needed to build the "open but overdue" worklist on-chain: OpenChallenges only covers the legacy attestation challenges. | GET|/uptick/appmining/v1/entitlement_challenges|
 | `Entitlement` | [QueryEntitlementRequest](#uptick.appmining.v1.QueryEntitlementRequest) | [QueryEntitlementResponse](#uptick.appmining.v1.QueryEntitlementResponse) | Entitlement handles the corresponding module request. | GET|/uptick/appmining/v1/entitlements/{entitlement_id}|
 | `EntitlementsByApp` | [QueryEntitlementsByAppRequest](#uptick.appmining.v1.QueryEntitlementsByAppRequest) | [QueryEntitlementsByAppResponse](#uptick.appmining.v1.QueryEntitlementsByAppResponse) | EntitlementsByApp handles the corresponding module request. | GET|/uptick/appmining/v1/applications/{app_id}/entitlements|
 
@@ -1676,6 +1723,42 @@ MsgConsumeGasCreditResponse is the request/response type for the module API.
 
 
 
+<a name="uptick.appmining.v1.MsgExpireEntitlementChallenge"></a>
+
+### MsgExpireEntitlementChallenge
+MsgExpireEntitlementChallenge settles an OPEN challenge after its resolution
+window elapsed without a reviewer decision. Permissionless: any submitter may
+call it, the outcome is fixed (EXPIRED) so there is nothing to game.
+The deposit is refunded to the challenger and the candidate keeps PUBLISHED.
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| `submitter` | [string](#string) |  |  |
+| `pool_id` | [string](#string) |  |  |
+| `challenge_id` | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="uptick.appmining.v1.MsgExpireEntitlementChallengeResponse"></a>
+
+### MsgExpireEntitlementChallengeResponse
+MsgExpireEntitlementChallengeResponse returns the deterministic digest that a
+later ApproveEntitlement must bind (challenge_resolution_hash).
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| `resolution_digest` | [string](#string) |  |  |
+
+
+
+
+
+
 <a name="uptick.appmining.v1.MsgFinalizeAttestation"></a>
 
 ### MsgFinalizeAttestation
@@ -1711,7 +1794,8 @@ MsgFinalizeAttestationResponse is the request/response type for the module API.
 <a name="uptick.appmining.v1.MsgFreezeEntitlement"></a>
 
 ### MsgFreezeEntitlement
-MsgFreezeEntitlement temporarily blocks claim (max 72h, once per entitlement).
+MsgFreezeEntitlement temporarily blocks claim (max duration is
+EffectiveMaxFreezeSeconds, once per entitlement).
 
 
 | Field | Type | Label | Description |
@@ -2175,6 +2259,34 @@ MsgRevokeGasPayerResponse is the request/response type for the module API.
 
 
 
+<a name="uptick.appmining.v1.MsgSetApplicationOwner"></a>
+
+### MsgSetApplicationOwner
+MsgSetApplicationOwner rotates Application.owner (the UGE reporter / claim beneficiary).
+Signer is the current owner for voluntary rotation, or params.authority for lost-key recovery.
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| `signer` | [string](#string) |  |  |
+| `app_id` | [bytes](#bytes) |  |  |
+| `new_owner` | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="uptick.appmining.v1.MsgSetApplicationOwnerResponse"></a>
+
+### MsgSetApplicationOwnerResponse
+MsgSetApplicationOwnerResponse is the request/response type for the module API.
+
+
+
+
+
+
 <a name="uptick.appmining.v1.MsgSetApplicationStatus"></a>
 
 ### MsgSetApplicationStatus
@@ -2415,6 +2527,7 @@ Msg defines the gRPC query/tx service for x/appmining.
 | `GrantGasPayer` | [MsgGrantGasPayer](#uptick.appmining.v1.MsgGrantGasPayer) | [MsgGrantGasPayerResponse](#uptick.appmining.v1.MsgGrantGasPayerResponse) | GrantGasPayer handles the corresponding module request. | |
 | `RevokeGasPayer` | [MsgRevokeGasPayer](#uptick.appmining.v1.MsgRevokeGasPayer) | [MsgRevokeGasPayerResponse](#uptick.appmining.v1.MsgRevokeGasPayerResponse) | RevokeGasPayer handles the corresponding module request. | |
 | `SetAttestationSubmitter` | [MsgSetAttestationSubmitter](#uptick.appmining.v1.MsgSetAttestationSubmitter) | [MsgSetAttestationSubmitterResponse](#uptick.appmining.v1.MsgSetAttestationSubmitterResponse) | SetAttestationSubmitter handles the corresponding module request. | |
+| `SetApplicationOwner` | [MsgSetApplicationOwner](#uptick.appmining.v1.MsgSetApplicationOwner) | [MsgSetApplicationOwnerResponse](#uptick.appmining.v1.MsgSetApplicationOwnerResponse) | SetApplicationOwner rotates the application owner (UGE reporter / claim beneficiary). Signer must be the current owner, or the module authority when the reporter key is lost. | |
 | `ConsumeGasCredit` | [MsgConsumeGasCredit](#uptick.appmining.v1.MsgConsumeGasCredit) | [MsgConsumeGasCreditResponse](#uptick.appmining.v1.MsgConsumeGasCreditResponse) | ConsumeGasCredit handles the corresponding module request. | POST|/uptick/appmining/v1/tx/consume_gas_credit|
 | `SetEpochBudget` | [MsgSetEpochBudget](#uptick.appmining.v1.MsgSetEpochBudget) | [MsgSetEpochBudgetResponse](#uptick.appmining.v1.MsgSetEpochBudgetResponse) | SetEpochBudget handles the corresponding module request. | |
 | `UpdateParams` | [MsgUpdateParams](#uptick.appmining.v1.MsgUpdateParams) | [MsgUpdateParamsResponse](#uptick.appmining.v1.MsgUpdateParamsResponse) | UpdateParams handles the corresponding module request. | |
@@ -2431,6 +2544,7 @@ Msg defines the gRPC query/tx service for x/appmining.
 | `PublishCandidate` | [MsgPublishCandidate](#uptick.appmining.v1.MsgPublishCandidate) | [MsgPublishCandidateResponse](#uptick.appmining.v1.MsgPublishCandidateResponse) | PublishCandidate publishes an immutable V1 candidate commitment (no pool lock). | POST|/uptick/appmining/v1/tx/publish_candidate|
 | `OpenChallenge` | [MsgOpenChallenge](#uptick.appmining.v1.MsgOpenChallenge) | [MsgOpenChallengeResponse](#uptick.appmining.v1.MsgOpenChallengeResponse) | OpenChallenge is the V1 entitlement challenge opener (attestation uses ChallengeAttestation). | POST|/uptick/appmining/v1/tx/open_challenge|
 | `ResolveEntitlementChallenge` | [MsgResolveEntitlementChallenge](#uptick.appmining.v1.MsgResolveEntitlementChallenge) | [MsgResolveEntitlementChallengeResponse](#uptick.appmining.v1.MsgResolveEntitlementChallengeResponse) | ResolveEntitlementChallenge avoids clashing with attestation MsgResolveChallenge. | POST|/uptick/appmining/v1/tx/resolve_entitlement_challenge|
+| `ExpireEntitlementChallenge` | [MsgExpireEntitlementChallenge](#uptick.appmining.v1.MsgExpireEntitlementChallenge) | [MsgExpireEntitlementChallengeResponse](#uptick.appmining.v1.MsgExpireEntitlementChallengeResponse) | ExpireEntitlementChallenge settles an OPEN challenge whose resolution window elapsed without a reviewer decision (neutral timeout outcome). | POST|/uptick/appmining/v1/tx/expire_entitlement_challenge|
 | `ApproveEntitlement` | [MsgApproveEntitlement](#uptick.appmining.v1.MsgApproveEntitlement) | [MsgApproveEntitlementResponse](#uptick.appmining.v1.MsgApproveEntitlementResponse) | ApproveEntitlement handles the corresponding module request. | POST|/uptick/appmining/v1/tx/approve_entitlement|
 | `ClaimEntitlement` | [MsgClaimEntitlement](#uptick.appmining.v1.MsgClaimEntitlement) | [MsgClaimEntitlementResponse](#uptick.appmining.v1.MsgClaimEntitlementResponse) | ClaimEntitlement handles the corresponding module request. | POST|/uptick/appmining/v1/tx/claim_entitlement|
 | `FreezeEntitlement` | [MsgFreezeEntitlement](#uptick.appmining.v1.MsgFreezeEntitlement) | [MsgFreezeEntitlementResponse](#uptick.appmining.v1.MsgFreezeEntitlementResponse) | FreezeEntitlement handles the corresponding module request. | POST|/uptick/appmining/v1/tx/freeze_entitlement|

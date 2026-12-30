@@ -43,7 +43,7 @@ Uptick Chain is a blockchain network built on the [Cosmos SDK](https://github.co
 
 <img alt="uptick" src="https://github.com/UptickNetwork/uptick/blob/main/uptick.jpg">
 
-**Note**: Requires [Go 1.25+](https://golang.org/dl/)
+**Note**: Requires [Go 1.26.12+](https://golang.org/dl/)
 
 ## v0.4.0 Highlights
 

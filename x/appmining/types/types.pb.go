@@ -599,7 +599,8 @@ type Params struct {
 	// Applied at PublishCandidate into Candidate.challenge_deadline; later
 	// param changes do not rewrite in-flight deadlines.
 	ChallengeWindowSeconds uint64 `protobuf:"varint,19,opt,name=challenge_window_seconds,json=challengeWindowSeconds,proto3" json:"challenge_window_seconds,omitempty"`
-	// Max single FreezeEntitlement duration (seconds). 0 = module default (72h).
+	// Max single FreezeEntitlement duration (seconds). 0 = module default.
+	// The live cap is EffectiveMaxFreezeSeconds; governance may retune this field.
 	MaxFreezeSeconds uint64 `protobuf:"varint,20,opt,name=max_freeze_seconds,json=maxFreezeSeconds,proto3" json:"max_freeze_seconds,omitempty"`
 	// Cap on WireProof.expires_at relative to block time. 0 = module default (7d).
 	// Lower bound 60s so testnets can exercise the expiry path; shortening is
@@ -811,7 +812,8 @@ func (m *Params) GetChallengeResolutionGraceSeconds() uint64 {
 
 // Application is the request/response type for the module API.
 type Application struct {
-	AppId                []byte            `protobuf:"bytes,1,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	AppId []byte `protobuf:"bytes,1,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	// UGE reporter / claim beneficiary. Rotatable via MsgSetApplicationOwner.
 	Owner                string            `protobuf:"bytes,2,opt,name=owner,proto3" json:"owner,omitempty"`
 	AttestationSubmitter string            `protobuf:"bytes,3,opt,name=attestation_submitter,json=attestationSubmitter,proto3" json:"attestation_submitter,omitempty"`
 	GasPayers            []string          `protobuf:"bytes,4,rep,name=gas_payers,json=gasPayers,proto3" json:"gas_payers,omitempty"`

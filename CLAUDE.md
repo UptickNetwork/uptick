@@ -173,7 +173,7 @@ make build-docs
 
 ## Important Notes
 
-- **Go Version**: Requires Go 1.25.8+
+- **Go Version**: Requires Go 1.26.12+ (see `go.mod`)
 - **Main Binary**: `uptickd` (not `uptick`)
 - **Protobuf Path**: For IDE support, configure protobuf paths to include `proto/` and `third_party/proto/`
 - **Docker Required**: For protobuf generation and reproducible builds

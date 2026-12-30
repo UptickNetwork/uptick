@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches:
+      - main
       - release/**
       # uge/* is the active UGE V1 development line; without it pushes there
       # ran no CI at all (ci-additions-plan.md, batch one).

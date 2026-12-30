@@ -18,6 +18,7 @@ import (
 	v041 "github.com/UptickNetwork/uptick/app/upgrades/v041"
 	v050 "github.com/UptickNetwork/uptick/app/upgrades/v050"
 	v051 "github.com/UptickNetwork/uptick/app/upgrades/v051"
+	v052 "github.com/UptickNetwork/uptick/app/upgrades/v052"
 )
 
 // router holds exactly the upgrade plans this binary is meant to serve.
@@ -33,11 +34,13 @@ import (
 //	v0.5.0    v0.3.3, v0.5.0                    mainnet (v0.3.3 -> v0.5.0)
 //	v0.5.1    v0.3.3, v0.4.1, v0.5.0, v0.5.1   mainnet (v0.5.0 -> v0.5.1) and
 //	                                            testnet (v0.4.1 -> v0.5.1)
+//	v0.5.2    v0.3.3, v0.4.1, v0.5.0, v0.5.1,  both public chains last completed
+//	          v0.5.2                            v0.5.1
 //
 // v0.4.1 is registered so a testnet node whose last completed plan is v0.4.1
-// passes the startup self-check. v0.5.0 stays registered for the same reason on
-// mainnet. The executable upgrade is v0.5.1 (adds x/appmining + re-applies the
-// v0.5.0 tail migrations for testnet).
+// passes the startup self-check. v0.5.0 and v0.5.1 stay registered for the same
+// reason. The executable upgrade is v0.5.2 (RunMigrations for origin appmining
+// CV 1→2, ICA host allow-list cleared, expedited gov params repaired).
 //
 // v0.5.1-cv2 was removed on purpose. It existed only to run x/appmining's 1->2
 // migration on a chain that already completed v0.5.1 without governance; the
@@ -53,7 +56,8 @@ var (
 		Register(v033.Upgrade).
 		Register(v041.Upgrade).
 		Register(v050.Upgrade).
-		Register(v051.Upgrade)
+		Register(v051.Upgrade).
+		Register(v052.Upgrade)
 )
 
 // RegisterUpgradePlans register a handler of upgrade plan

@@ -229,6 +229,14 @@ func TestAppminingMsgSurfaceOnRealChain(t *testing.T) {
 	r.ok("SetAttestationSubmitter", &types.MsgSetAttestationSubmitter{
 		Owner: from.String(), AppId: appID, AttestationSubmitter: from.String(),
 	})
+	altOwner := sdk.AccAddress(bytes.Repeat([]byte{0x5a}, 20)).String()
+	r.ok("SetApplicationOwner", &types.MsgSetApplicationOwner{
+		Signer: from.String(), AppId: appID, NewOwner: altOwner,
+	})
+	// Later owner-gated calls in this run still sign as from.
+	r.ok("SetApplicationOwner (restore)", &types.MsgSetApplicationOwner{
+		Signer: from.String(), AppId: appID, NewOwner: from.String(),
+	})
 
 	// gas payer grant → revoke → re-grant (the credit spend below needs it back)
 	r.ok("GrantGasPayer", &types.MsgGrantGasPayer{

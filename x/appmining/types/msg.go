@@ -17,6 +17,7 @@ var (
 	_ sdk.Msg = &MsgGrantGasPayer{}
 	_ sdk.Msg = &MsgRevokeGasPayer{}
 	_ sdk.Msg = &MsgSetAttestationSubmitter{}
+	_ sdk.Msg = &MsgSetApplicationOwner{}
 	_ sdk.Msg = &MsgConsumeGasCredit{}
 	_ sdk.Msg = &MsgSetEpochBudget{}
 	_ sdk.Msg = &MsgUpdateParams{}
@@ -69,11 +70,16 @@ func (m *MsgSubmitAttestation) ValidateBasic() error {
 	if err := ValidateAddress(m.Submitter); err != nil {
 		return sdkerrors.Wrap(errortypes.ErrInvalidAddress, "submitter")
 	}
-	if err := validateAttestationFields(m.Attestation); err != nil {
-		return err
-	}
-	if m.Attestation.Submitter != "" && m.Attestation.Submitter != m.Submitter {
+	// Empty attestation.submitter inherits the message signer. Genesis still
+	// requires a stored submitter; this only relaxes the inbound Msg path.
+	att := m.Attestation
+	if att.Submitter == "" {
+		att.Submitter = m.Submitter
+	} else if att.Submitter != m.Submitter {
 		return sdkerrors.Wrap(errortypes.ErrInvalidRequest, "attestation.submitter must match msg.submitter")
+	}
+	if err := validateAttestationFields(att); err != nil {
+		return err
 	}
 	return nil
 }
@@ -161,6 +167,27 @@ func (m *MsgSetAttestationSubmitter) ValidateBasic() error {
 
 func (m *MsgSetAttestationSubmitter) GetSigners() []sdk.AccAddress {
 	addr, err := sdk.AccAddressFromBech32(m.Owner)
+	if err != nil {
+		return nil
+	}
+	return []sdk.AccAddress{addr}
+}
+
+func (m *MsgSetApplicationOwner) ValidateBasic() error {
+	if err := ValidateAddress(m.Signer); err != nil {
+		return sdkerrors.Wrap(errortypes.ErrInvalidAddress, "signer")
+	}
+	if err := ValidateAppID(m.AppId); err != nil {
+		return err
+	}
+	if err := ValidateAddress(m.NewOwner); err != nil {
+		return sdkerrors.Wrap(errortypes.ErrInvalidAddress, "new_owner")
+	}
+	return nil
+}
+
+func (m *MsgSetApplicationOwner) GetSigners() []sdk.AccAddress {
+	addr, err := sdk.AccAddressFromBech32(m.Signer)
 	if err != nil {
 		return nil
 	}

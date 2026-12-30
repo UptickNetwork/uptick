@@ -12,7 +12,7 @@ Application is the request/response type for the module API.
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | app_id | bytes |  |  |
-| owner | string |  |  |
+| owner | string |  | UGE reporter / claim beneficiary. Rotatable via MsgSetApplicationOwner. |
 | attestation_submitter | string |  |  |
 | gas_payers | string | repeated |  |
 | status | ApplicationStatus |  |  |
@@ -195,6 +195,11 @@ EntitlementChallenge is the V1 challenge record (distinct from attestation Chall
 | resolved_at | int64 |  |  |
 | deposit_amount | string |  | V1 T1c deposit (empty when challenge_open_access != deposit) |
 | deposit_denom | string |  |  |
+| resolution_deadline | int64 |  | resolution_deadline is sealed at open time
+(opened_at + sealed challenge window + challenge_resolution_grace_seconds)
+so a later governance change to grace cannot move an in-flight challenge.
+0 on records written before the field existed; readers fall back to the
+dynamic computation in that case. |
 
 
 
@@ -273,6 +278,20 @@ AssessmentCredential (T1b). Default false keeps global-key path usable. |
 | challenge_deposit_denom | string |  |  |
 | entitlement_allowed_assessment_versions | string | repeated | V1 T1b: allowlist of AssessmentCredential.credential_version values.
 Empty list denies every credential (default-deny until governance sets). |
+| challenge_window_seconds | uint64 |  | V1 entitlement challenge window (seconds). 0 = module default (7d).
+Applied at PublishCandidate into Candidate.challenge_deadline; later
+param changes do not rewrite in-flight deadlines. |
+| max_freeze_seconds | uint64 |  | Max single FreezeEntitlement duration (seconds). 0 = module default.
+The live cap is EffectiveMaxFreezeSeconds; governance may retune this field. |
+| max_wire_proof_validity_seconds | uint64 |  | Cap on WireProof.expires_at relative to block time. 0 = module default (7d).
+Lower bound 60s so testnets can exercise the expiry path; shortening is
+CLI-gated (--allow-shorten-wire-proof-validity) and emits an event. |
+| nonce_retention_seconds | uint64 |  | Auth-nonce retention after expiry before prune. 0 = module default (8d).
+Must be >= max_wire_proof_validity_seconds (Validate enforces). |
+| challenge_resolution_grace_seconds | uint64 |  | Extra time (seconds) a reviewer gets after the challenge resolution window
+before an OPEN challenge may be expired by anyone. 0 = module default (24h).
+The window itself is sealed per candidate (challenge_deadline - published_at)
+so later param changes never shorten an in-flight challenge's deadline. |
 
 
 
@@ -426,6 +445,10 @@ EntitlementChallengeStatus enumerates allowed values for the module.
 | ENTITLEMENT_CHALLENGE_STATUS_OPEN | 1 | ENTITLEMENT_CHALLENGE_STATUS_OPEN is a valid enum value. |
 | ENTITLEMENT_CHALLENGE_STATUS_UPHELD | 2 | ENTITLEMENT_CHALLENGE_STATUS_UPHELD is a valid enum value. |
 | ENTITLEMENT_CHALLENGE_STATUS_DISMISSED | 3 | ENTITLEMENT_CHALLENGE_STATUS_DISMISSED is a valid enum value. |
+| ENTITLEMENT_CHALLENGE_STATUS_EXPIRED | 4 | ENTITLEMENT_CHALLENGE_STATUS_EXPIRED marks a challenge whose resolution
+window elapsed without a reviewer decision. The deposit is refunded to the
+challenger (neutral outcome: nobody is punished) and the candidate stays
+PUBLISHED, requiring a digest-bound ApproveEntitlement to proceed. |
 
 
 
@@ -700,6 +723,32 @@ QueryEntitlementChallengeResponse is the request/response type for the module AP
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | challenge | EntitlementChallenge |  |  |
+
+
+
+
+## QueryEntitlementChallengesRequest
+QueryEntitlementChallengesRequest is the request/response type for the module API.
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| candidate_id | string |  | candidate_id filters by Candidate.entitlement_id (64 hex, optional). |
+| status | string |  | status filters by EntitlementChallengeStatus name or numeric value
+(optional; e.g. "OPEN" or "4" for EXPIRED). |
+| pagination | cosmos.base.query.v1beta1.PageRequest |  |  |
+
+
+
+
+## QueryEntitlementChallengesResponse
+QueryEntitlementChallengesResponse is the request/response type for the module API.
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| challenges | EntitlementChallenge | repeated |  |
+| pagination | cosmos.base.query.v1beta1.PageResponse |  |  |
 
 
 
@@ -982,6 +1031,9 @@ Query defines the gRPC query/tx service for x/appmining.
 | Roles | QueryRolesRequest | QueryRolesResponse | Roles handles the corresponding module request. |
 | Candidate | QueryCandidateRequest | QueryCandidateResponse | Candidate handles the corresponding module request. |
 | EntitlementChallenge | QueryEntitlementChallengeRequest | QueryEntitlementChallengeResponse | EntitlementChallenge handles the corresponding module request. |
+| EntitlementChallenges | QueryEntitlementChallengesRequest | QueryEntitlementChallengesResponse | EntitlementChallenges lists V1 entitlement challenges, optionally filtered by
+candidate and/or status. Needed to build the "open but overdue" worklist
+on-chain: OpenChallenges only covers the legacy attestation challenges. |
 | Entitlement | QueryEntitlementRequest | QueryEntitlementResponse | Entitlement handles the corresponding module request. |
 | EntitlementsByApp | QueryEntitlementsByAppRequest | QueryEntitlementsByAppResponse | EntitlementsByApp handles the corresponding module request. |
 
@@ -1089,6 +1141,34 @@ MsgConsumeGasCreditResponse is the request/response type for the module API.
 
 
 
+## MsgExpireEntitlementChallenge
+MsgExpireEntitlementChallenge settles an OPEN challenge after its resolution
+window elapsed without a reviewer decision. Permissionless: any submitter may
+call it, the outcome is fixed (EXPIRED) so there is nothing to game.
+The deposit is refunded to the challenger and the candidate keeps PUBLISHED.
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| submitter | string |  |  |
+| pool_id | string |  |  |
+| challenge_id | string |  |  |
+
+
+
+
+## MsgExpireEntitlementChallengeResponse
+MsgExpireEntitlementChallengeResponse returns the deterministic digest that a
+later ApproveEntitlement must bind (challenge_resolution_hash).
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| resolution_digest | string |  |  |
+
+
+
+
 ## MsgFinalizeAttestation
 MsgFinalizeAttestation is the request/response type for the module API.
 
@@ -1114,7 +1194,8 @@ MsgFinalizeAttestationResponse is the request/response type for the module API.
 
 
 ## MsgFreezeEntitlement
-MsgFreezeEntitlement temporarily blocks claim (max 72h, once per entitlement).
+MsgFreezeEntitlement temporarily blocks claim (max duration is
+EffectiveMaxFreezeSeconds, once per entitlement).
 
 
 | Field | Type | Label | Description |
@@ -1461,6 +1542,26 @@ MsgRevokeGasPayerResponse is the request/response type for the module API.
 
 
 
+## MsgSetApplicationOwner
+MsgSetApplicationOwner rotates Application.owner (the UGE reporter / claim beneficiary).
+Signer is the current owner for voluntary rotation, or params.authority for lost-key recovery.
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| signer | string |  |  |
+| app_id | bytes |  |  |
+| new_owner | string |  |  |
+
+
+
+
+## MsgSetApplicationOwnerResponse
+MsgSetApplicationOwnerResponse is the request/response type for the module API.
+
+
+
+
 ## MsgSetApplicationStatus
 MsgSetApplicationStatus is the request/response type for the module API.
 
@@ -1635,6 +1736,8 @@ Msg defines the gRPC query/tx service for x/appmining.
 | GrantGasPayer | MsgGrantGasPayer | MsgGrantGasPayerResponse | GrantGasPayer handles the corresponding module request. |
 | RevokeGasPayer | MsgRevokeGasPayer | MsgRevokeGasPayerResponse | RevokeGasPayer handles the corresponding module request. |
 | SetAttestationSubmitter | MsgSetAttestationSubmitter | MsgSetAttestationSubmitterResponse | SetAttestationSubmitter handles the corresponding module request. |
+| SetApplicationOwner | MsgSetApplicationOwner | MsgSetApplicationOwnerResponse | SetApplicationOwner rotates the application owner (UGE reporter / claim beneficiary).
+Signer must be the current owner, or the module authority when the reporter key is lost. |
 | ConsumeGasCredit | MsgConsumeGasCredit | MsgConsumeGasCreditResponse | ConsumeGasCredit handles the corresponding module request. |
 | SetEpochBudget | MsgSetEpochBudget | MsgSetEpochBudgetResponse | SetEpochBudget handles the corresponding module request. |
 | UpdateParams | MsgUpdateParams | MsgUpdateParamsResponse | UpdateParams handles the corresponding module request. |
@@ -1652,6 +1755,8 @@ OpenEntitlementPool creates a V1 fixed entitlement fund pool ledger. |
 | PublishCandidate | MsgPublishCandidate | MsgPublishCandidateResponse | PublishCandidate publishes an immutable V1 candidate commitment (no pool lock). |
 | OpenChallenge | MsgOpenChallenge | MsgOpenChallengeResponse | OpenChallenge is the V1 entitlement challenge opener (attestation uses ChallengeAttestation). |
 | ResolveEntitlementChallenge | MsgResolveEntitlementChallenge | MsgResolveEntitlementChallengeResponse | ResolveEntitlementChallenge avoids clashing with attestation MsgResolveChallenge. |
+| ExpireEntitlementChallenge | MsgExpireEntitlementChallenge | MsgExpireEntitlementChallengeResponse | ExpireEntitlementChallenge settles an OPEN challenge whose resolution
+window elapsed without a reviewer decision (neutral timeout outcome). |
 | ApproveEntitlement | MsgApproveEntitlement | MsgApproveEntitlementResponse | ApproveEntitlement handles the corresponding module request. |
 | ClaimEntitlement | MsgClaimEntitlement | MsgClaimEntitlementResponse | ClaimEntitlement handles the corresponding module request. |
 | FreezeEntitlement | MsgFreezeEntitlement | MsgFreezeEntitlementResponse | FreezeEntitlement handles the corresponding module request. |

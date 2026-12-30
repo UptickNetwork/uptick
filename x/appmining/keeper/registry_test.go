@@ -54,6 +54,44 @@ func TestSetAttestationSubmitterRotation(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestSetApplicationOwnerRotation(t *testing.T) {
+	e := setupTest(t)
+	appID := registerApp(t, e)
+	newOwner := sdk.AccAddress(bytes20(0x55))
+
+	_, err := e.server.SetApplicationOwner(e.ctx, &types.MsgSetApplicationOwner{
+		Signer: strangerAddr(), AppId: appID, NewOwner: newOwner.String(),
+	})
+	require.ErrorIs(t, err, types.ErrUnauthorized)
+
+	_, err = e.server.SetApplicationOwner(e.ctx, &types.MsgSetApplicationOwner{
+		Signer: e.owner.String(), AppId: appID, NewOwner: newOwner.String(),
+	})
+	require.NoError(t, err)
+
+	app, ok := e.k.GetApplication(e.ctx, appID)
+	require.True(t, ok)
+	require.Equal(t, newOwner.String(), app.Owner)
+
+	_, err = e.server.GrantGasPayer(e.ctx, &types.MsgGrantGasPayer{
+		Owner: e.owner.String(), AppId: appID, GasPayer: e.payer.String(),
+	})
+	require.ErrorIs(t, err, types.ErrUnauthorized)
+
+	_, err = e.server.GrantGasPayer(e.ctx, &types.MsgGrantGasPayer{
+		Owner: newOwner.String(), AppId: appID, GasPayer: e.payer.String(),
+	})
+	require.NoError(t, err)
+
+	// Authority can recover when the reporter key is lost.
+	_, err = e.server.SetApplicationOwner(e.ctx, &types.MsgSetApplicationOwner{
+		Signer: e.auth.String(), AppId: appID, NewOwner: e.owner.String(),
+	})
+	require.NoError(t, err)
+	app, _ = e.k.GetApplication(e.ctx, appID)
+	require.Equal(t, e.owner.String(), app.Owner)
+}
+
 func TestRevokedIsPermanent(t *testing.T) {
 	e := setupTest(t)
 	appID := registerApp(t, e)
@@ -75,6 +113,11 @@ func TestRevokedIsPermanent(t *testing.T) {
 
 	_, err = e.server.SetAttestationSubmitter(e.ctx, &types.MsgSetAttestationSubmitter{
 		Owner: e.owner.String(), AppId: appID, AttestationSubmitter: e.payer.String(),
+	})
+	require.ErrorIs(t, err, types.ErrApplicationRevoked)
+
+	_, err = e.server.SetApplicationOwner(e.ctx, &types.MsgSetApplicationOwner{
+		Signer: e.owner.String(), AppId: appID, NewOwner: e.payer.String(),
 	})
 	require.ErrorIs(t, err, types.ErrApplicationRevoked)
 }

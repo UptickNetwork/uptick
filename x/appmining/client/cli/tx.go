@@ -30,6 +30,7 @@ func NewTxCmd() *cobra.Command {
 		CmdRegisterApplication(),
 		CmdSetApplicationStatus(),
 		CmdSetAttestationSubmitter(),
+		CmdSetApplicationOwner(),
 		CmdSubmitAttestation(),
 		CmdChallengeAttestation(),
 		CmdResolveChallenge(),
@@ -141,6 +142,32 @@ func CmdSetAttestationSubmitter() *cobra.Command {
 				Owner:                clientCtx.GetFromAddress().String(),
 				AppId:                appID,
 				AttestationSubmitter: args[1],
+			}
+			return tx.GenerateOrBroadcastTxCLI(clientCtx, cmd.Flags(), msg)
+		},
+	}
+	flags.AddTxFlagsToCmd(cmd)
+	return cmd
+}
+
+func CmdSetApplicationOwner() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "set-application-owner [app-id-hex] [new-owner]",
+		Short: "Rotate the application owner / UGE reporter (current owner or authority signer)",
+		Args:  cobra.ExactArgs(2),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			clientCtx, err := client.GetClientTxContext(cmd)
+			if err != nil {
+				return err
+			}
+			appID, err := hex.DecodeString(args[0])
+			if err != nil {
+				return fmt.Errorf("app-id-hex: %w", err)
+			}
+			msg := &types.MsgSetApplicationOwner{
+				Signer:   clientCtx.GetFromAddress().String(),
+				AppId:    appID,
+				NewOwner: args[1],
 			}
 			return tx.GenerateOrBroadcastTxCLI(clientCtx, cmd.Flags(), msg)
 		},
@@ -429,7 +456,7 @@ func CmdSetEpochBudget() *cobra.Command {
 func CmdPause() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "pause [bits]",
-		Short: "OR pause bits to true (pause_authority). bits=registration,attestation,challenge,settlement,gas_credit",
+		Short: "OR pause bits to true (pause_authority). bits=registration,attestation,challenge,settlement,gas_credit,entitlement",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			clientCtx, err := client.GetClientTxContext(cmd)
@@ -641,6 +668,8 @@ func parsePauseBits(s string) (types.PauseState, error) {
 			bits.SettlementPaused = true
 		case "gas_credit", "gas-credit":
 			bits.GasCreditPaused = true
+		case "entitlement":
+			bits.EntitlementPaused = true
 		default:
 			return bits, fmt.Errorf("unknown pause bit %q", part)
 		}

@@ -2,9 +2,10 @@
 // node: one real, signed transaction per Msg, plus the negative cases that must
 // be rejected by the keeper rather than only by a unit test.
 //
-// It exists because `go test -c ./tests/e2e` cannot cross-compile: the e2e
-// package pulls testutil -> wasmd keeper test helpers, and wasmd's test_common.go
-// does not build against this repo's wasmd revision. A plain main package builds
+// It exists because `go test -c ./tests/e2e` cannot cross-compile with
+// CGO_ENABLED=0: compiling the app pulls wasmd's x/wasm/keeper/test_common.go,
+// whose NewKeeper call does not match this tree's wasmd revision. The e2e
+// package itself no longer imports testutil. A plain main package builds
 // cleanly with CGO_ENABLED=0, so the node-side half of the audit ships as this
 // binary instead of a test binary.
 //

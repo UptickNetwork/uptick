@@ -347,7 +347,7 @@ func New(
 		runtime.NewKVStoreService(appKeepers.keys[ibcexported.StoreKey]),
 		appKeepers.GetSubspace(ibcexported.ModuleName),
 		appKeepers.UpgradeKeeper,
-		authtypes.NewModuleAddress(ibcexported.ModuleName).String(),
+		authtypes.NewModuleAddress(govtypes.ModuleName).String(),
 	)
 
 	// Initialize ICA Host keeper
@@ -360,7 +360,7 @@ func New(
 		appKeepers.AccountKeeper,
 		bApp.MsgServiceRouter(),
 		bApp.GRPCQueryRouter(),
-		authtypes.NewModuleAddress(icahosttypes.SubModuleName).String(),
+		authtypes.NewModuleAddress(govtypes.ModuleName).String(),
 	)
 
 	// ICA Controller keeper must be constructed before NewIBCMiddleware copies
@@ -463,7 +463,7 @@ func New(
 		bApp.MsgServiceRouter(), // MessageRouter
 		appKeepers.AccountKeeper,
 		appKeepers.BankKeeper,
-		authtypes.NewModuleAddress(ibctransfertypes.ModuleName).String(),
+		authtypes.NewModuleAddress(govtypes.ModuleName).String(),
 	)
 
 	appKeepers.TransferModule = transfer.NewAppModule(appKeepers.IBCTransferKeeper)

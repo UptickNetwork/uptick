@@ -49,6 +49,7 @@ func TestDisabledAuthzIncludesAppminingSensitiveMsgs(t *testing.T) {
 	}
 	require.Contains(t, urls, sdk.MsgTypeURL(&appminingtypes.MsgUpdateParams{}))
 	require.Contains(t, urls, sdk.MsgTypeURL(&appminingtypes.MsgGrantGasPayer{}))
+	require.Contains(t, urls, sdk.MsgTypeURL(&appminingtypes.MsgSetApplicationOwner{}))
 	require.Contains(t, urls, sdk.MsgTypeURL(&appminingtypes.MsgSubmitAttestation{}))
 	require.Contains(t, urls, sdk.MsgTypeURL(&appminingtypes.MsgChallengeAttestation{}))
 	require.Contains(t, urls, sdk.MsgTypeURL(&appminingtypes.MsgPause{}))

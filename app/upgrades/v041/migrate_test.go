@@ -69,7 +69,7 @@ func TestDefaultActiveStaticPrecompiles(t *testing.T) {
 	require.NotContains(t, defaultActiveStaticPrecompiles, evmtypes.VestingPrecompileAddress)
 
 	for _, addr := range []string{
-		evmtypes.P256PrecompileAddress,
+		p256PrecompileAddress,
 		evmtypes.Bech32PrecompileAddress,
 		evmtypes.StakingPrecompileAddress,
 		evmtypes.DistributionPrecompileAddress,

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/base64"
@@ -12,6 +13,8 @@ import (
 	"strings"
 	"time"
 
+	sdk "github.com/cosmos/cosmos-sdk/types"
+
 	"github.com/UptickNetwork/uptick/x/appmining/types"
 	"github.com/UptickNetwork/uptick/x/appmining/types/wirev1"
 )
@@ -22,7 +25,7 @@ import (
 var allAppminingMsgs = []string{
 	"RegisterApplication", "SubmitAttestation", "ChallengeAttestation",
 	"ResolveChallenge", "FinalizeAttestation", "GrantGasPayer", "RevokeGasPayer",
-	"SetAttestationSubmitter", "ConsumeGasCredit", "SetEpochBudget",
+	"SetAttestationSubmitter", "SetApplicationOwner", "ConsumeGasCredit", "SetEpochBudget",
 	"UpdateParams", "SetApplicationStatus", "Pause", "FundRewardPool",
 	"OpenEntitlementPool", "FundEntitlementPool", "SetEntitlementPoolPaused",
 	"RegisterRoleKey", "SetRoleKeyStatus", "RegisterAssessmentSigner",
@@ -107,6 +110,14 @@ func (p *probe) run() {
 	})
 	p.ok("SetAttestationSubmitter", &types.MsgSetAttestationSubmitter{
 		Owner: p.from.String(), AppId: appID, AttestationSubmitter: p.from.String(),
+	})
+	altOwner := sdk.AccAddress(bytes.Repeat([]byte{0x5a}, 20)).String()
+	p.ok("SetApplicationOwner", &types.MsgSetApplicationOwner{
+		Signer: p.from.String(), AppId: appID, NewOwner: altOwner,
+	})
+	// Later owner-gated calls in this run still sign as p.from.
+	p.ok("SetApplicationOwner (restore)", &types.MsgSetApplicationOwner{
+		Signer: p.from.String(), AppId: appID, NewOwner: p.from.String(),
 	})
 	// grant -> revoke -> re-grant: the credit spend further down needs it back.
 	p.ok("GrantGasPayer", &types.MsgGrantGasPayer{

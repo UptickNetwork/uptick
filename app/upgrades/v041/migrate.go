@@ -12,12 +12,17 @@ import (
 	erc721keeper "github.com/UptickNetwork/uptick/x/erc721/keeper"
 )
 
+// p256PrecompileAddress is the RIP-7212 / Osaka P256VERIFY address. cosmos/evm
+// v0.6.6 removed P256PrecompileAddress in favor of go-ethereum's native
+// precompile at the same address; existing 0x100 entries stay valid.
+const p256PrecompileAddress = "0x0000000000000000000000000000000000000100"
+
 // defaultActiveStaticPrecompiles is cosmos/evm's DefaultStaticPrecompiles list as
 // Uptick wires it. It excludes the vesting precompile (0x803), which this chain
 // does not register, to avoid the "precompiled contract not stored in memory"
 // panic when the EVM resolves it.
 var defaultActiveStaticPrecompiles = []string{
-	evmtypes.P256PrecompileAddress,
+	p256PrecompileAddress,
 	evmtypes.Bech32PrecompileAddress,
 	evmtypes.StakingPrecompileAddress,
 	evmtypes.DistributionPrecompileAddress,

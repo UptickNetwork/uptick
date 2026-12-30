@@ -160,9 +160,11 @@ func DisabledAuthzMsgTypeURLs() []string {
 		// --- appmining: owner / submitter / gas-payer keyed -----------------
 		//
 		// Live escalation if delegated via GenericAuthorization.
+		// SetApplicationOwner transfers claim rights and every owner-gated message.
 		sdk.MsgTypeURL(&appminingtypes.MsgGrantGasPayer{}),
 		sdk.MsgTypeURL(&appminingtypes.MsgRevokeGasPayer{}),
 		sdk.MsgTypeURL(&appminingtypes.MsgSetAttestationSubmitter{}),
+		sdk.MsgTypeURL(&appminingtypes.MsgSetApplicationOwner{}),
 		sdk.MsgTypeURL(&appminingtypes.MsgSubmitAttestation{}),
 		sdk.MsgTypeURL(&appminingtypes.MsgConsumeGasCredit{}),
 		// MsgChallengeAttestation moves the challenger's bond — same class as

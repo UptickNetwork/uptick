@@ -94,8 +94,8 @@ func TestAppRouterRegistration(t *testing.T) {
 	t.Parallel()
 
 	// Present: last-completed names for every chain this binary serves, plus the
-	// executable v0.5.1 plan (adds x/appmining; re-applies v0.5.0 tail for testnet).
-	for _, name := range []string{"v0.3.3", "v0.4.1", "v0.5.0", "v0.5.1"} {
+	// executable v0.5.2 plan (origin appmining CV 1→2; ICA host allow-list cleared; expedited gov params repaired).
+	for _, name := range []string{"v0.3.3", "v0.4.1", "v0.5.0", "v0.5.1", "v0.5.2"} {
 		require.Equal(t, name, router.UpgradeInfo(name).UpgradeName,
 			"the app router must register %s", name)
 	}
@@ -106,14 +106,18 @@ func TestAppRouterRegistration(t *testing.T) {
 	require.Empty(t, router.UpgradeInfo("v0.4.0").UpgradeName,
 		"v0.4.0 must not be registered: non-idempotent and forever schedulable on mainnet")
 
-	require.Len(t, router.Routers(), 4,
-		"v0.5.1 serves mainnet + testnet: v0.3.3, v0.4.1, v0.5.0, v0.5.1")
+	require.Len(t, router.Routers(), 5,
+		"v0.5.2 serves both public chains: v0.3.3, v0.4.1, v0.5.0, v0.5.1, v0.5.2")
 
 	// The capability-store deletion travels with the v0.5.0 plan name.
 	require.Equal(t, []string{"capability"}, router.UpgradeInfo("v0.5.0").StoreUpgrades.Deleted)
 
 	// v0.5.1 adds the appmining store.
 	require.Equal(t, []string{"appmining"}, router.UpgradeInfo("v0.5.1").StoreUpgrades.Added)
+
+	// v0.5.2 adds no store.
+	require.Empty(t, router.UpgradeInfo("v0.5.2").StoreUpgrades.Added)
+	require.Empty(t, router.UpgradeInfo("v0.5.2").StoreUpgrades.Deleted)
 
 	// v0.5.1-cv2 was removed: the appmining index rebuild now runs from the
 	// EndBlocker, so no second plan name is needed for a bare binary swap.

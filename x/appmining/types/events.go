@@ -4,6 +4,7 @@ const (
 	EventTypeApplicationRegistered      = "application_registered"
 	EventTypeApplicationStatusChanged   = "application_status_changed"
 	EventTypeSubmitterRotated           = "attestation_submitter_rotated"
+	EventTypeApplicationOwnerRotated    = "application_owner_rotated"
 	EventTypeAttestationSubmitted       = "attestation_submitted"
 	EventTypeAttestationChallenged      = "attestation_challenged"
 	EventTypeChallengeResolved          = "challenge_resolved"
@@ -21,6 +22,8 @@ const (
 	AttributeKeyAppID           = "app_id"
 	AttributeKeyAppIDDisplay    = "app_id_display"
 	AttributeKeyOwner           = "owner"
+	AttributeKeyPrevOwner       = "previous_owner"
+	AttributeKeySigner          = "signer"
 	AttributeKeyBondFlow        = "bond_flow" // slash_in | refund_in
 	AttributeKeySubmitter       = "submitter"
 	AttributeKeyPrevSubmitter   = "previous_submitter"
